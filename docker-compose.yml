@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  https-to-http-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: https-to-http-proxy
+    restart: unless-stopped
+    ports:
+      - "8080:8080"  # HTTP proxy port
+      - "8443:8443"  # HTTPS proxy port    environment:
+      # Basic Server Configuration
+      - NODE_ENV=production
+      - HTTP_PORT=8080
+      - HTTPS_PORT=8443
+      - HTTP_HOST=0.0.0.0
+      - HTTPS_HOST=0.0.0.0
+      
+      # Target URLs - Update these to match your services
+      - TARGET_HTTP_URL=http://host.docker.internal:3000   # Open Web UI
+      - TARGET_HTTPS_URL=https://host.docker.internal:5678 # n8n
+      
+      # Proxy Behavior Configuration
+      - PROXY_TIMEOUT=30000
+      - MAX_BODY_SIZE=50mb
+      
+      # CORS Configuration
+      - CORS_ORIGIN=*
+      - CORS_CREDENTIALS=true
+      
+      # Logging Configuration  
+      - LOG_FORMAT=combined
+      - LOG_LEVEL=info
+      
+      # Certificate Configuration
+      - CERT_PATH=/app/certs/cert.pem
+      - KEY_PATH=/app/certs/key.pem
+      - AUTO_GENERATE_CERTS=true
+      - CERT_COUNTRY=US
+      - CERT_STATE=Development
+      - CERT_CITY=Localhost
+      - CERT_ORGANIZATION=HTTPS-to-HTTP-Proxy
+      - CERT_COMMON_NAME=localhost
+      
+      # Optional: Network certificate paths (if using network storage)
+      # - NETWORK_CERT_PATH=//Tower/NAS/certs
+      # - NETWORK_N8N_CERT_PATH=//Tower/NAS/certs/n8n
+      
+    volumes:
+      # Mount certificate directories for persistence
+      - ./certs:/app/certs
+      
+      # Optional: Mount n8n certificates from external source
+      # - /path/to/your/n8n/certs:/app/certs/n8n:ro
+      
+      # Optional: Mount network certificates (Windows example)
+      # - //Tower/NAS/certs:/app/network-certs:ro
+      
+    networks:
+      - proxy-network
+      
+    # Add extra hosts if needed for service communication
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      
+    # Optional: Resource limits
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.25'
+          
+    # Health check
+    healthcheck:
+      test: ["CMD", "node", "-e", "const http = require('http'); const req = http.request({hostname: 'localhost', port: 8080, path: '/health', timeout: 5000}, (res) => { if (res.statusCode === 200) process.exit(0); else process.exit(1); }); req.on('error', () => process.exit(1)); req.end();"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+networks:
+  proxy-network:
+    driver: bridge
+    name: proxy-network
+
+# Optional: Volumes for certificate persistence
+volumes:
+  proxy-certs:
+    driver: local

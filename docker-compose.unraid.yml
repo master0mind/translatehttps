@@ -1,0 +1,94 @@
+# Docker Compose for Unraid Testing
+# This file can be used to test the proxy configuration before deploying on Unraid
+
+version: '3.8'
+
+services:
+  https-to-http-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: https-to-http-proxy-unraid-test
+    restart: unless-stopped
+    ports:
+      - "8080:8080"  # HTTP proxy port
+      - "8443:8443"  # HTTPS proxy port
+    environment:
+      # Environment variables matching Unraid template defaults
+      - NODE_ENV=production
+      - TARGET_HTTP_URL=http://host.docker.internal:3000   # Open Web UI
+      - TARGET_HTTPS_URL=https://host.docker.internal:5678 # n8n
+      - PROXY_TIMEOUT=30000
+      - MAX_BODY_SIZE=50mb
+      - LOG_LEVEL=info
+      - AUTO_GENERATE_CERTS=true
+      - CERT_COUNTRY=US
+      - CERT_ORGANIZATION=HTTPS-to-HTTP-Proxy
+      - CORS_ORIGIN=*
+      - PUID=99   # Unraid nobody user
+      - PGID=100  # Unraid users group
+    volumes:
+      # Simulate Unraid appdata directory structure
+      - ./test-appdata/certs:/app/certs
+      # Optional: Mount n8n certificates (uncomment if you have them)
+      # - ./test-appdata/n8n-certs:/app/certs/n8n:ro
+    networks:
+      - unraid-test-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "node", "-e", "const http = require('http'); const req = http.request({hostname: 'localhost', port: 8080, path: '/health', timeout: 5000}, (res) => { if (res.statusCode === 200) process.exit(0); else process.exit(1); }); req.on('error', () => process.exit(1)); req.end();"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.25'
+
+  # Optional: Test Open Web UI service
+  openwebui-test:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: openwebui-test
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+    volumes:
+      - ./test-appdata/openwebui:/app/backend/data
+    networks:
+      - unraid-test-network
+    profiles:
+      - testing
+
+  # Optional: Test n8n service
+  n8n-test:
+    image: n8nio/n8n:latest
+    container_name: n8n-test
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_PROTOCOL=https
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - WEBHOOK_URL=https://localhost:8443/to-http
+    volumes:
+      - ./test-appdata/n8n:/home/node/.n8n
+    networks:
+      - unraid-test-network
+    profiles:
+      - testing
+
+networks:
+  unraid-test-network:
+    driver: bridge
+    name: unraid-test-network
+
+# Test with: docker-compose --profile testing up -d

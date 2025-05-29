@@ -1,0 +1,121 @@
+# Production Docker Compose configuration
+version: '3.8'
+
+services:
+  https-to-http-proxy:
+    image: your-registry/https-to-http-proxy:latest
+    container_name: https-to-http-proxy-prod
+    restart: always
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    environment:
+      # Basic Server Configuration
+      - NODE_ENV=production
+      - HTTP_PORT=8080
+      - HTTPS_PORT=8443
+      - HTTP_HOST=0.0.0.0
+      - HTTPS_HOST=0.0.0.0
+      
+      # Target URLs - Production services
+      - TARGET_HTTP_URL=http://openwebui:3000
+      - TARGET_HTTPS_URL=https://n8n:5678
+      
+      # Proxy Behavior Configuration
+      - PROXY_TIMEOUT=30000
+      - MAX_BODY_SIZE=50mb
+      
+      # CORS Configuration
+      - CORS_ORIGIN=*
+      - CORS_CREDENTIALS=true
+      
+      # Logging Configuration
+      - LOG_FORMAT=combined
+      - LOG_LEVEL=info
+      
+      # Certificate Configuration
+      - CERT_PATH=/app/certs/cert.pem
+      - KEY_PATH=/app/certs/key.pem
+      - AUTO_GENERATE_CERTS=false  # Use provided certificates in production
+      - CERT_COUNTRY=US
+      - CERT_STATE=Production
+      - CERT_CITY=Production
+      - CERT_ORGANIZATION=HTTPS-to-HTTP-Proxy
+      - CERT_COMMON_NAME=proxy.example.com
+      
+    volumes:
+      # Production certificates (replace with your actual cert paths)
+      - /etc/ssl/proxy-certs:/app/certs:ro
+      # Or mount specific certificate files
+      # - /path/to/your/cert.pem:/app/certs/cert.pem:ro
+      # - /path/to/your/key.pem:/app/certs/key.pem:ro
+    networks:
+      - app-network
+    depends_on:
+      - openwebui
+      - n8n
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '1.0'
+        reservations:
+          memory: 256M
+          cpus: '0.5'
+      restart_policy:
+        condition: any
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Example Open Web UI service (replace with your actual configuration)
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: openwebui-prod
+    ports:
+      - "3000:8080"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+    volumes:
+      - openwebui-data:/app/backend/data
+    networks:
+      - app-network
+
+  # Example n8n service (replace with your actual configuration)
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n-prod
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_SECURE_COOKIE=false
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - /etc/ssl/n8n-certs:/etc/ssl/certs:ro
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+    name: proxy-app-network
+
+volumes:
+  openwebui-data:
+    driver: local
+  n8n-data:
+    driver: local

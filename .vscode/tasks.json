@@ -1,0 +1,89 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Start HTTPS-to-HTTP Proxy",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev"
+			],
+			"group": "build",
+			"isBackground": true,
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"clear": false,
+				"echo": true,
+				"focus": false,
+				"panel": "shared",
+				"reveal": "always",
+				"showReuseMessage": true
+			},
+			"problemMatcher": []
+		},
+		{
+			"label": "Generate SSL Certificates",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"generate-certs"
+			],
+			"group": "build",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"clear": true,
+				"echo": true,
+				"focus": true,
+				"panel": "shared",
+				"reveal": "always"
+			}
+		},
+		{
+			"label": "Test Proxy Endpoints",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"test:install"
+			],
+			"group": "test",
+			"dependsOn": "Start HTTPS-to-HTTP Proxy",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"clear": true,
+				"echo": true,
+				"focus": true,
+				"panel": "shared",
+				"reveal": "always"
+			}
+		},
+		{
+			"label": "Stop All Node Processes",
+			"type": "shell",
+			"command": "powershell",
+			"args": [
+				"-Command",
+				"Get-Process -Name node -ErrorAction SilentlyContinue | Stop-Process -Force"
+			],
+			"group": "build",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"clear": true,
+				"echo": true,
+				"focus": true,
+				"panel": "shared",
+				"reveal": "always"
+			}
+		}
+	]
+}

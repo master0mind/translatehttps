@@ -1,0 +1,41 @@
+{
+  "name": "translatehttps",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "generate-certs": "powershell -ExecutionPolicy Bypass -File generate-certs.ps1",
+    "setup-n8n-certs": "powershell -ExecutionPolicy Bypass -File setup-n8n-certs.ps1",
+    "test": "node examples/test-proxy.js",
+    "test:install": "npm install node-fetch && npm run test",
+    "docker:build": "docker build -t https-to-http-proxy .",
+    "docker:run": "docker run -d --name https-to-http-proxy -p 8080:8080 -p 8443:8443 -v ./certs:/app/certs --env-file .env.docker https-to-http-proxy",
+    "docker:stop": "docker stop https-to-http-proxy && docker rm https-to-http-proxy",
+    "docker:logs": "docker logs -f https-to-http-proxy",
+    "docker:shell": "docker exec -it https-to-http-proxy /bin/sh",
+    "docker:health": "docker exec https-to-http-proxy curl -f http://localhost:8080/health",
+    "compose:up": "docker-compose up -d",
+    "compose:down": "docker-compose down",
+    "compose:logs": "docker-compose logs -f"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "body-parser": "^2.2.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "http": "^0.0.1-security",
+    "https": "^1.0.0",
+    "morgan": "^1.10.0",
+    "node-fetch": "^3.3.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}

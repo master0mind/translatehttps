@@ -1,0 +1,75 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>HTTPS-to-HTTP-Proxy</Name>
+  <Repository>https-to-http-proxy:latest</Repository>
+  <Registry>https://hub.docker.com/</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/your-username/https-to-http-proxy</Support>
+  <Project>https://github.com/your-username/https-to-http-proxy</Project>
+  <Overview>A bidirectional HTTPS-to-HTTP proxy middleware that bridges connections between Open Web UI (HTTP only) and n8n (HTTPS webhooks only). Handles SSL certificate management, decryption, and provides secure communication between services with different protocol requirements.&#xD;
+&#xD;
+Key Features:&#xD;
+- HTTPS server with self-signed certificate support&#xD;
+- HTTP server for direct connections&#xD;
+- Configurable target URLs for both HTTP and HTTPS backends&#xD;
+- Proper header forwarding and request/response proxying&#xD;
+- Error handling for certificate issues and connection failures&#xD;
+- CORS support for web applications&#xD;
+- Auto-detection of n8n certificates&#xD;
+&#xD;
+Perfect for bridging Open Web UI with n8n webhooks!</Overview>
+  <Category>Network:Proxy Tools:System</Category>
+  <WebUI>http://[IP]:[PORT:8080]/health</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/your-username/https-to-http-proxy/main/unraid-template.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/your-username/https-to-http-proxy/main/icon.png</Icon>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled>1732896000</DateInstalled>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>  <Config Name="HTTP Port" Target="8080" Default="8080" Mode="tcp" Description="HTTP proxy port for incoming connections" Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="HTTPS Port" Target="8443" Default="8443" Mode="tcp" Description="HTTPS proxy port for incoming connections with SSL" Type="Port" Display="always" Required="true" Mask="false">8443</Config>
+  <Config Name="Certificate Storage" Target="/app/certs" Default="/mnt/user/appdata/https-to-http-proxy/certs" Mode="rw" Description="Directory to store SSL certificates (persistent storage)" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/https-to-http-proxy/certs</Config>
+  
+  <!-- Basic Configuration -->
+  <Config Name="HTTP Target URL" Target="TARGET_HTTP_URL" Default="http://192.168.1.100:3000" Mode="" Description="Target HTTP URL (typically Open Web UI). Change IP to your Open Web UI server." Type="Variable" Display="always" Required="true" Mask="false">http://192.168.1.100:3000</Config>
+  <Config Name="HTTPS Target URL" Target="TARGET_HTTPS_URL" Default="https://192.168.1.100:5678" Mode="" Description="Target HTTPS URL (typically n8n). Change IP to your n8n server." Type="Variable" Display="always" Required="true" Mask="false">https://192.168.1.100:5678</Config>
+  
+  <!-- Server Binding Configuration -->
+  <Config Name="HTTP Bind Address" Target="HTTP_HOST" Default="0.0.0.0" Mode="" Description="IP address to bind HTTP server to (0.0.0.0 for all interfaces)" Type="Variable" Display="advanced" Required="false" Mask="false">0.0.0.0</Config>
+  <Config Name="HTTPS Bind Address" Target="HTTPS_HOST" Default="0.0.0.0" Mode="" Description="IP address to bind HTTPS server to (0.0.0.0 for all interfaces)" Type="Variable" Display="advanced" Required="false" Mask="false">0.0.0.0</Config>
+  
+  <!-- Proxy Behavior Configuration -->
+  <Config Name="Proxy Timeout" Target="PROXY_TIMEOUT" Default="30000" Mode="" Description="Request timeout in milliseconds (default: 30000)" Type="Variable" Display="advanced" Required="false" Mask="false">30000</Config>
+  <Config Name="Max Body Size" Target="MAX_BODY_SIZE" Default="50mb" Mode="" Description="Maximum request body size (default: 50mb)" Type="Variable" Display="advanced" Required="false" Mask="false">50mb</Config>
+  
+  <!-- CORS Configuration -->
+  <Config Name="CORS Origin" Target="CORS_ORIGIN" Default="*" Mode="" Description="CORS allowed origins (* for all, or specific domain)" Type="Variable" Display="advanced" Required="false" Mask="false">*</Config>
+  <Config Name="CORS Credentials" Target="CORS_CREDENTIALS" Default="true" Mode="" Description="Allow CORS credentials (true/false)" Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
+  
+  <!-- Logging Configuration -->
+  <Config Name="Log Level" Target="LOG_LEVEL" Default="info" Mode="" Description="Logging level (debug, info, warn, error)" Type="Variable" Display="advanced" Required="false" Mask="false">info</Config>
+  <Config Name="Log Format" Target="LOG_FORMAT" Default="combined" Mode="" Description="Log format (combined, common, short, tiny)" Type="Variable" Display="advanced" Required="false" Mask="false">combined</Config>
+  
+  <!-- Certificate Configuration -->
+  <Config Name="Auto Generate Certificates" Target="AUTO_GENERATE_CERTS" Default="true" Mode="" Description="Automatically generate SSL certificates if none exist (true/false)" Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
+  <Config Name="Certificate Country" Target="CERT_COUNTRY" Default="US" Mode="" Description="Country code for auto-generated certificates" Type="Variable" Display="advanced" Required="false" Mask="false">US</Config>
+  <Config Name="Certificate State" Target="CERT_STATE" Default="Development" Mode="" Description="State/Province for auto-generated certificates" Type="Variable" Display="advanced" Required="false" Mask="false">Development</Config>
+  <Config Name="Certificate City" Target="CERT_CITY" Default="Localhost" Mode="" Description="City for auto-generated certificates" Type="Variable" Display="advanced" Required="false" Mask="false">Localhost</Config>
+  <Config Name="Certificate Organization" Target="CERT_ORGANIZATION" Default="HTTPS-to-HTTP-Proxy" Mode="" Description="Organization name for auto-generated certificates" Type="Variable" Display="advanced" Required="false" Mask="false">HTTPS-to-HTTP-Proxy</Config>
+  <Config Name="Certificate Common Name" Target="CERT_COMMON_NAME" Default="localhost" Mode="" Description="Common Name (CN) for auto-generated certificates" Type="Variable" Display="advanced" Required="false" Mask="false">localhost</Config>
+  
+  <!-- Environment Configuration -->
+  <Config Name="Node Environment" Target="NODE_ENV" Default="production" Mode="" Description="Node.js environment mode (production/development)" Type="Variable" Display="advanced" Required="false" Mask="false">production</Config>
+  
+  <!-- Optional External Certificate Mount -->
+  <Config Name="n8n Certificates (Optional)" Target="/app/certs/n8n" Default="" Mode="ro" Description="Optional: Mount directory containing n8n certificates (cert.pem, key.pem)" Type="Path" Display="advanced" Required="false" Mask="false"></Config>
+  
+  <!-- System Configuration -->
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User ID for file permissions" Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group ID for file permissions" Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+</Container>
