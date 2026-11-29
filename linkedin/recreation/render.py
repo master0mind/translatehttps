@@ -513,6 +513,8 @@ def main():
         for e in TL:
             if e["kind"] == "system":
                 kind = "join" if "joined" in e["text"] else "system"
+                if kind == "join":
+                    seen.add(e["text"].split(" joined")[0])
                 cues.append({"t": e["t_show"], "type": kind})
                 continue
             first = e["sender"] not in seen  # a new person enters the chat
