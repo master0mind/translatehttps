@@ -509,10 +509,17 @@ def main():
     mode = sys.argv[1]
     if mode == "timeline":
         cues = []
+        seen = set()
         for e in TL:
             if e["kind"] == "system":
-                cues.append({"t": e["t_show"], "type": "system"})
-            elif e["sender"] == "Intern":
+                kind = "join" if "joined" in e["text"] else "system"
+                cues.append({"t": e["t_show"], "type": kind})
+                continue
+            first = e["sender"] not in seen  # a new person enters the chat
+            seen.add(e["sender"])
+            if first:
+                cues.append({"t": e["t_show"], "type": "join"})
+            if e["sender"] == "Intern":
                 if e["kind"] == "text":
                     n = len(e["text"])
                     d = e["t_show"] - e["t_type"]
@@ -520,7 +527,7 @@ def main():
                         if e["text"][k] != " ":
                             cues.append({"t": e["t_type"] + d * k / n / 1.08, "type": "key"})
                 cues.append({"t": e["t_show"], "type": "send"})
-            else:
+            elif not first:  # first message of a new person: join sound replaces the pop
                 cues.append({"t": e["t_show"], "type": "photo" if e["kind"] == "photo" else "recv"})
         cues.append({"t": 0.15, "type": "intro"})
         cues.append({"t": END_CHAT + 0.1, "type": "outro"})

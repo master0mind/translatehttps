@@ -80,7 +80,17 @@ def chord(freqs, dur=1.6):
     return out
 
 
+def join():  # bright rising arpeggio when a new person joins the chat
+    out = np.zeros(int(0.75 * SR))
+    for i, f in enumerate((783.99, 987.77, 1318.51)):
+        s = tone(f, 0.5, 0.12, 0.42) + tone(f * 2, 0.5, 0.05, 0.08)
+        o = int(i * 0.075 * SR)
+        out[o:o + len(s)] += s
+    return out * 0.8
+
+
 SOUNDS = {
+    "join": join,
     "recv": recv, "send": send, "key": key, "system": system, "photo": photo,
     "intro": lambda: chord((523.25, 659.25, 783.99)),
     "outro": lambda: chord((587.33, 739.99, 880.0, 1174.66), 2.0),
