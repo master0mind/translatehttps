@@ -1,19 +1,34 @@
 #!/usr/bin/env python3
 """Render the "If a developer's life had a group chat" LinkedIn video in adesso CI.
 
-Usage:
+Pick the chat with CHAT_SCRIPT=<module> (default: script). Usage:
   python3 render.py preview <seconds> <out.png>   # single frame
   python3 render.py video <out_silent.mp4>        # full video (no audio)
   python3 render.py timeline <out.json>           # sound cue list for sounds.py
 """
+import importlib
 import json
 import math
+import os
 import subprocess
 import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from script import SCRIPT, AVATARS
+_mod = importlib.import_module(os.environ.get("CHAT_SCRIPT", "script"))
+SCRIPT, AVATARS = _mod.SCRIPT, _mod.AVATARS
+ME = getattr(_mod, "ME", "Intern")  # the sender shown as "you" (blue bubbles on the right)
+CFG = {
+    "title": "If a developer's life had a group chat",
+    "group": "Dev Team",
+    "group_icon": "</>",
+    "members": "Intern, Senior Dev, Production, ChatGPT, +6",
+    "hashtag": "#DevLife",
+    "intro": ["If a developer's", "life had a", "group chat"],
+    "outro": ["Which one", "are you?"],
+    "outro_small": ["Tell us in the comments.", "Or tag your Rubber Duck."],
+}
+CFG.update(getattr(_mod, "CONFIG", {}))
 
 # ---------------------------------------------------------------- CI tokens
 BLUE = (0, 110, 199)          # adesso blue #006EC7
@@ -139,8 +154,14 @@ def avatar(sender, size=AV):
     im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.ellipse([0, 0, size - 1, size - 1], fill=WHITE, outline=BLUE_TINT, width=3)
-    g = emoji_img(AVATARS[sender], int(size * 0.56))
-    im.alpha_composite(g, ((size - g.width) // 2, (size - g.height) // 2))
+    label = AVATARS[sender]
+    if any(is_emoji(c) for c in label):
+        g = emoji_img(label, int(size * 0.56))
+        im.alpha_composite(g, ((size - g.width) // 2, (size - g.height) // 2))
+    else:  # short text badge, e.g. "Py" or "C++"
+        f = font("Inter-Bold.otf", int(size * (0.4 if len(label) < 3 else 0.3)))
+        l, tp, r, b = d.textbbox((0, 0), label, font=f)
+        d.text(((size - (r - l)) / 2 - l, (size - (b - tp)) / 2 - tp), label, font=f, fill=BLUE)
     return im
 
 
@@ -221,7 +242,79 @@ def fire_photo(w=500, h=360):
     return im
 
 
-PHOTOS = {"moth": moth_photo, "fire": fire_photo}
+def gingerbread_photo(w=440, h=440):
+    im = Image.new("RGBA", (w, h), (246, 239, 230, 255))
+    d = ImageDraw.Draw(im)
+    d.ellipse([20, 20, w - 20, h - 20], fill=WHITE, outline=(226, 218, 208), width=4)
+    d.ellipse([48, 48, w - 48, h - 48], outline=(236, 230, 222), width=2)
+    # cookie silhouette as a mask, so it gets a soft shadow
+    m = Image.new("L", (w, h), 0)
+    md = ImageDraw.Draw(m)
+    cx = w // 2
+    md.ellipse([cx - 50, 70, cx + 50, 170], fill=255)                          # head
+    md.rounded_rectangle([cx - 60, 150, cx + 60, 290], radius=44, fill=255)    # body
+    md.line([(cx - 40, 190), (cx - 112, 160)], fill=255, width=56)             # arms
+    md.line([(cx + 40, 190), (cx + 112, 160)], fill=255, width=56)
+    for x in (cx - 112, cx + 112):
+        md.ellipse([x - 28, 132, x + 28, 188], fill=255)
+    md.line([(cx - 30, 270), (cx - 66, 346)], fill=255, width=62)              # legs
+    md.line([(cx + 30, 270), (cx + 66, 346)], fill=255, width=62)
+    for x in (cx - 66, cx + 66):
+        md.ellipse([x - 31, 316, x + 31, 378], fill=255)
+    sh = Image.new("RGBA", (w, h), (90, 50, 20, 0))
+    sh.putalpha(m.point(lambda v: v * 80 // 255).filter(ImageFilter.GaussianBlur(8)))
+    im.alpha_composite(sh, (0, 7))
+    body = Image.new("RGBA", (w, h), (186, 110, 50, 255))
+    body.putalpha(m)
+    im.alpha_composite(body)
+    d = ImageDraw.Draw(im)
+    ice = WHITE
+    for ex in (cx - 18, cx + 18):                                              # eyes
+        d.ellipse([ex - 9, 104, ex + 9, 122], fill=ice)
+        d.ellipse([ex - 4, 109, ex + 4, 117], fill=(60, 35, 20))
+    d.arc([cx - 26, 112, cx + 26, 152], 25, 155, fill=ice, width=5)             # smile
+    for i, col in enumerate(((220, 40, 50), (40, 160, 80), (220, 40, 50))):   # buttons
+        y = 192 + i * 32
+        d.ellipse([cx - 10, y - 10, cx + 10, y + 10], fill=col, outline=ice, width=3)
+    for x0 in (cx - 118, cx + 118):                                            # icing zigzags
+        d.line([(x0 - 9 + (k % 2) * 18, 140 + k * 10) for k in range(5)], fill=ice, width=5, joint="curve")
+    for x0 in (cx - 66, cx + 66):
+        d.line([(x0 - 24 + k * 12, 344 + (k % 2) * 16) for k in range(5)], fill=ice, width=5, joint="curve")
+    return im
+
+
+def smoke_photo(w=460, h=360):
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+    d = ImageDraw.Draw(im)
+    for y in range(h):  # ceiling
+        c = int(236 - 30 * y / h)
+        d.line([0, y, w, y], fill=(c, c - 2, c - 6))
+    cx, cy, r = w // 2, h // 2 - 10, 110
+    sh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).ellipse([cx - r, cy - r + 14, cx + r, cy + r + 14], fill=(0, 0, 0, 90))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(14)))
+    d = ImageDraw.Draw(im)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(250, 250, 248), outline=(214, 214, 210), width=3)
+    for rr in (78, 50):
+        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], outline=(222, 222, 218), width=3)
+    for i in range(12):  # vent slots
+        a = i * math.pi / 6
+        d.line([cx + math.cos(a) * 84, cy + math.sin(a) * 84, cx + math.cos(a) * 104, cy + math.sin(a) * 104],
+               fill=(205, 205, 200), width=5)
+    glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse([cx + 14, cy - 36, cx + 54, cy + 4], fill=(255, 40, 40, 200))
+    im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(9)))
+    d = ImageDraw.Draw(im)
+    d.ellipse([cx + 26, cy - 24, cx + 42, cy - 8], fill=(235, 20, 30))
+    haze = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(haze)
+    for x, y, rr in ((60, 300, 120), (380, 320, 140), (220, 360, 110), (20, 200, 90)):
+        hd.ellipse([x - rr, y - rr, x + rr, y + rr], fill=(150, 150, 150, 90))
+    im.alpha_composite(haze.filter(ImageFilter.GaussianBlur(40)))
+    return im
+
+
+PHOTOS = {"moth": moth_photo, "fire": fire_photo, "gingerbread": gingerbread_photo, "smoke": smoke_photo}
 
 
 def mask_round(im, r=18):
@@ -246,7 +339,7 @@ def build_item(item):
         return row
 
     sender = item["sender"]
-    me = sender == "Intern"
+    me = sender == ME
     fill = BLUE if me else WHITE
     name_col = BLUE_TINT if me else BLUE
     txt_col = WHITE if me else INK
@@ -314,7 +407,7 @@ def build_timeline():
         else:
             s = it["sender"]
             n = len(it.get("text", ""))
-            if s == "Intern":
+            if s == ME:
                 type_d = min(1.4, 0.4 + 0.02 * n)
             else:
                 type_d = 0.4 if s == prev_sender else 0.65
@@ -348,16 +441,21 @@ def chrome():
     im = Image.new("RGBA", (W, H), WHITE)
     d = ImageDraw.Draw(im)
     # title band
-    title = "If a developer's life had a group chat"
+    title = CFG["title"]
     d.text(((W - F_TITLE.getlength(title)) / 2, 40), title, font=F_TITLE, fill=BLUE)
     # app header
     d.rectangle([0, HDR_Y0, W, HDR_Y1], fill=BLUE)
     cy = (HDR_Y0 + HDR_Y1) // 2
     d.line([(48, cy - 18), (32, cy), (48, cy + 18)], fill=WHITE, width=5, joint="curve")
     d.ellipse([72, cy - 40, 152, cy + 40], fill=WHITE)
-    tag = font("Inter-Bold.otf", 30)
-    d.text((112 - tag.getlength("</>") / 2, cy - 19), "</>", font=tag, fill=BLUE)
-    d.text((176, cy - 42), "Dev Team", font=F_HDR, fill=WHITE)
+    gi = CFG["group_icon"]
+    if any(is_emoji(c) for c in gi):
+        g = emoji_img(gi, 46)
+        im.alpha_composite(g, (112 - g.width // 2, cy - g.height // 2))
+    else:
+        tag = font("Inter-Bold.otf", 30)
+        d.text((112 - tag.getlength(gi) / 2, cy - 19), gi, font=tag, fill=BLUE)
+    d.text((176, cy - 42), CFG["group"], font=F_HDR, fill=WHITE)
     # icons: video, phone (simplified), menu
     x = W - 150
     d.rounded_rectangle([x, cy - 14, x + 40, cy + 14], radius=6, fill=WHITE)
@@ -371,7 +469,7 @@ def chrome():
     d.rectangle([0, FOOT_Y0, W, H], fill=WHITE)
     d.rectangle([0, FOOT_Y0, W, FOOT_Y0 + 4], fill=BLUE)
     d.text((PAD_X + 6, FOOT_Y0 + 14), "adesso", font=F_WORD, fill=BLUE)
-    tagl = "#DevLife"
+    tagl = CFG["hashtag"]
     d.text((W - PAD_X - F_FOOT.getlength(tagl), FOOT_Y0 + 28), tagl, font=F_FOOT, fill=GREY)
     return im
 
@@ -407,14 +505,13 @@ def chat_frame(t):
     typing_sender, intern_text = None, ""
     for e in TL:
         if e["kind"] != "system" and e["t_type"] <= t < e["t_show"]:
-            if e["sender"] == "Intern":
+            if e["sender"] == ME:
                 if e["kind"] == "text":
                     k = (t - e["t_type"]) / (e["t_show"] - e["t_type"])
                     intern_text = e["text"][: max(1, int(len(e["text"]) * min(1, k * 1.08)))]
             else:
                 typing_sender = e["sender"]
-    sub = f"{typing_sender} is typing…" if typing_sender else ("you are typing…" if intern_text else
-                                                               "Intern, Senior Dev, Production, ChatGPT, +6")
+    sub = f"{typing_sender} is typing…" if typing_sender else ("you are typing…" if intern_text else CFG["members"])
     cy = (HDR_Y0 + HDR_Y1) // 2
     d.text((176, cy + 8), sub, font=F_HDR_SUB, fill=BLUE_TINT)
 
@@ -426,12 +523,12 @@ def chat_frame(t):
             break
         row = ROWS[i]
         if t < e["t_show"]:
-            if e["kind"] != "system" and e["sender"] != "Intern":
+            if e["kind"] != "system" and e["sender"] != ME:
                 p = ease((t - e["t_type"]) / 0.2)
                 stack.append((typing_row(e["sender"], t), TYPING_H * p, p, 0))
             continue
         p = ease((t - e["t_show"]) / 0.24)
-        had_ind = e["kind"] != "system" and e["sender"] != "Intern"
+        had_ind = e["kind"] != "system" and e["sender"] != ME
         h0 = TYPING_H if had_ind else 0
         hh = h0 + (row.height - h0) * p
         stack.append((row, hh, min(1.0, (t - e["t_show"]) / 0.16), (1 - p) * 26))
@@ -460,25 +557,25 @@ def card(t, kind):
     off = int((1 - p) * 40)
     col = tuple(int(BLUE[i] + (WHITE[i] - BLUE[i]) * p) for i in range(3))
     if kind == "intro":
-        lines = ["If a developer's", "life had a", "group chat"]
-        y = 420 + off
+        lines = CFG["intro"]
+        y = 588 - 56 * len(lines) + off
         for l in lines:
-            d.text((90, y), l, font=big, fill=col)
+            draw_rich(im, (90, y), l, big, col)
             y += 112
         d.rectangle([90, y + 30, 90 + int(160 * p), y + 38], fill=WHITE)
         p2 = ease((t - 0.5) / 0.6)
         col2 = tuple(int(BLUE[i] + (BLUE_TINT[i] - BLUE[i]) * p2) for i in range(3))
-        d.text((90, y + 70), "#DevLife  ·  sound on 🔊".replace("🔊", ""), font=small, fill=col2)
+        d.text((90, y + 70), CFG["hashtag"] + "  ·  sound on", font=small, fill=col2)
     else:
-        lines = ["Which one", "are you?"]
+        lines = CFG["outro"]
         y = 430 + off
         for l in lines:
-            d.text((90, y), l, font=big, fill=col)
+            draw_rich(im, (90, y), l, big, col)
             y += 112
         p2 = ease((t - 0.4) / 0.6)
         col2 = tuple(int(BLUE[i] + (BLUE_TINT[i] - BLUE[i]) * p2) for i in range(3))
-        d.text((90, y + 30), "Tell us in the comments.", font=small, fill=col2)
-        d.text((90, y + 78), "Or tag your Rubber Duck.", font=small, fill=col2)
+        for k, line in enumerate(CFG["outro_small"]):
+            draw_rich(im, (90, y + 30 + 48 * k), line, small, col2)
     wm = font("InterDisplay-Bold.otf", 64)
     d.text((90, H - 200), "adesso", font=wm, fill=WHITE)
     d.text((92, H - 118), "business. people. technology.", font=font("Inter-Regular.otf", 28), fill=BLUE_TINT)
@@ -521,7 +618,7 @@ def main():
             seen.add(e["sender"])
             if first:
                 cues.append({"t": e["t_show"], "type": "join"})
-            if e["sender"] == "Intern":
+            if e["sender"] == ME:
                 if e["kind"] == "text":
                     n = len(e["text"])
                     d = e["t_show"] - e["t_type"]
